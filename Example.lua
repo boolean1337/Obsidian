@@ -1,0 +1,10 @@
+-- Replace YOUR_NAME and YOUR_REPO with your GitHub details.
+local Library = loadstring(game:HttpGet('https://raw.githubusercontent.com/YOUR_NAME/YOUR_REPO/main/Obsidian.lua'))()
+local Window = Library:CreateWindow({Title = 'Obsidian'})
+local General = Window:CreateTab('General', 'Manage your preferences')
+General:Toggle({Name='Enabled', Default=false, Callback=function(v) print(v) end})
+General:Slider({Name='Intensity', Min=0, Max=100, Default=65, Callback=function(v) print(v) end})
+General:Textbox({Name='Name', Placeholder='Enter text', Callback=function(v) print(v) end})
+General:Button({Name='Apply', Callback=function() print('Applied') end})
+local Settings = Window:CreateTab('Settings')
+Settings:Button({Name='Reset position', Callback=function() Window:ResetPosition() end})
