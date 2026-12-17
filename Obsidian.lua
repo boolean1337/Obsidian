@@ -1,5 +1,5 @@
--- Obsidian UI 1.3 | library
-local Library = {Version = "1.3"}
+-- Obsidian UI 1.4 | library
+local Library = {Version = "1.4"}
 function Library:CreateWindow(options)
 options = options or {}
 local Players = game:GetService('Players')
@@ -25,7 +25,7 @@ end
 local function button(p,s,size,pos,bg,fg)
  local b=new('TextButton',p,{Size=size,Position=pos,BackgroundColor3=bg,BorderSizePixel=0,AutoButtonColor=false,Text=s,TextSize=13,Font=Enum.Font.GothamMedium,TextColor3=fg}); round(b,6); return b
 end
-local gui=new('ScreenGui',parent,{Name='ObsidianUI',ResetOnSpawn=false,IgnoreGuiInset=true,DisplayOrder=100})
+local gui=new('ScreenGui',parent,{Name='ObsidianUI',ResetOnSpawn=false,IgnoreGuiInset=true,DisplayOrder=100,ZIndexBehavior=Enum.ZIndexBehavior.Global})
 local connections={}; local function bind(signal,fn) local x=signal:Connect(fn); table.insert(connections,x); return x end
 local window=frame(gui,UDim2.fromOffset(560,390),UDim2.fromScale(.5,.5),c(25)); window.AnchorPoint=Vector2.new(.5,.5); round(window,14); window.ClipsDescendants=true
 local scale=new('UIScale',window,{Scale=1})
@@ -147,7 +147,7 @@ bind(RS.RenderStepped,function(dt)
  if elapsed>=.5 then
   local fps=math.round(frames/elapsed); elapsed=0; frames=0
   local ok,ping=pcall(function() return Players.LocalPlayer:GetNetworkPing()*1000 end)
-  watermark.Text=wmTitle..'   '..fps..' FPS   '..(ok and math.round(ping)..' ms' or 'Ping unavailable')..'   1.3'
+  watermark.Text=wmTitle..'   '..fps..' FPS   '..(ok and math.round(ping)..' ms' or 'Ping unavailable')..'   '..Library.Version
  end
 end)
 function api:Watermark(o) o=o or {}; wmTitle=o.Title or 'Obsidian'; watermark.Visible=o.Enabled~=false; return {SetVisible=function(_,v) watermark.Visible=v end} end
@@ -173,6 +173,7 @@ local function callback(o)
   end
  end
 end
+local openPicker
 function api:CreateTab(name,description)
  local page=tab(name,description or '')
  local t={}
@@ -204,8 +205,62 @@ function api:CreateTab(name,description)
   b.Activated:Connect(function() index=index%#values+1; b.Text=tostring(values[index]); cb(values[index]) end)
  end
  function t:ColorPicker(o)
-  local color=o.Default or Color3.new(1,1,1); local cb=callback(o); local rgb={math.round(color.R*255),math.round(color.G*255),math.round(color.B*255)}
-  t:Section(o.Name or 'Color'); for i,name in ipairs({'Red','Green','Blue'}) do local channel=i; slider(page,name,0,255,rgb[i],function(v) rgb[channel]=v; cb(Color3.fromRGB(rgb[1],rgb[2],rgb[3])) end) end
+  local color=o.Default or Color3.new(1,1,1)
+  local h,s,v=color:ToHSV(); local a=math.clamp(o.Alpha or 1,0,1); local cb=callback(o)
+  local r=row(page,44,true); text(r,o.Name or 'Color',UDim2.new(1,-100,1,0),UDim2.new(),13,c(222))
+  local swatch=button(r,'',UDim2.fromOffset(48,24),UDim2.new(1,-48,.5,-12),color,c(220))
+  local popup=frame(gui,UDim2.fromOffset(294,294),UDim2.new(),c(28)); popup.Visible=false; popup.ZIndex=30; round(popup,7)
+  local popupScale=new('UIScale',popup,{Scale=1})
+  new('UIStroke',popup,{Color=c(65),Thickness=1})
+  local function panel(x,y,w,hh,col)
+   local f=frame(popup,UDim2.fromOffset(w,hh),UDim2.fromOffset(x,y),col); f.ZIndex=31; f.Active=true; return f
+  end
+  local sv=panel(12,12,228,164,Color3.fromHSV(h,1,1))
+  new('UIGradient',sv,{Color=ColorSequence.new(Color3.new(1,1,1),Color3.fromHSV(h,1,1))})
+  local shade=frame(sv,UDim2.fromScale(1,1),UDim2.new(),Color3.new()); shade.ZIndex=32; shade.Active=false
+  new('UIGradient',shade,{Rotation=90,Transparency=NumberSequence.new(1,0)})
+  local cursor=frame(sv,UDim2.fromOffset(12,12),UDim2.new(),c(255)); cursor.AnchorPoint=Vector2.new(.5,.5); cursor.BackgroundTransparency=1; cursor.ZIndex=34; round(cursor,6); new('UIStroke',cursor,{Color=c(255),Thickness=2}); new('UIStroke',sv,{Color=c(65)})
+  local hue=panel(252,12,18,164,c(255)); local stops={}; for i=0,6 do table.insert(stops,ColorSequenceKeypoint.new(i/6,Color3.fromHSV(i/6,1,1))) end
+  new('UIGradient',hue,{Rotation=90,Color=ColorSequence.new(stops)})
+  local hm=frame(hue,UDim2.new(1,6,0,4),UDim2.new(),c(255)); hm.AnchorPoint=Vector2.new(.5,.5); hm.ZIndex=34; new('UIStroke',hm,{Color=c(20)})
+  local alpha=panel(12,188,258,14,c(255)); local ag=new('UIGradient',alpha,{Color=ColorSequence.new(c(35),color)})
+  local am=frame(alpha,UDim2.fromOffset(4,20),UDim2.new(),c(255)); am.AnchorPoint=Vector2.new(.5,.5); am.ZIndex=34; new('UIStroke',am,{Color=c(20)})
+  local fields={}
+  local function field(x,y,w)
+   local b=new('TextBox',popup,{Size=UDim2.fromOffset(w,28),Position=UDim2.fromOffset(x,y),BackgroundColor3=c(40),BorderSizePixel=0,TextColor3=c(235),TextSize=12,Font=Enum.Font.Code,ClearTextOnFocus=false,ZIndex=33}); round(b,4); return b
+  end
+  for i=1,4 do fields[i]=field(12+(i-1)*65,212,60) end
+  local hex=field(12,250,146)
+  local copy=button(popup,'Copy',UDim2.fromOffset(52,28),UDim2.fromOffset(164,250),c(45),c(230)); copy.ZIndex=33
+  local paste=button(popup,'Paste',UDim2.fromOffset(52,28),UDim2.fromOffset(220,250),c(45),c(230)); paste.ZIndex=33
+  local function draw(notify)
+   color=Color3.fromHSV(h,s,v); swatch.BackgroundColor3=color; sv.UIGradient.Color=ColorSequence.new(c(255),Color3.fromHSV(h,1,1)); cursor.Position=UDim2.fromScale(s,1-v); hm.Position=UDim2.fromScale(.5,h); am.Position=UDim2.fromScale(a,.5); ag.Color=ColorSequence.new(c(35),color)
+   local values={color.R,color.G,color.B,a}; for i=1,4 do if not fields[i]:IsFocused() then fields[i].Text=({'R ','G ','B ','A '})[i]..math.round(values[i]*255) end end
+   if not hex:IsFocused() then hex.Text='#'..color:ToHex() end
+   if notify then cb(color,a) end
+  end
+  local function applyHex(str)
+   str=str:gsub('^#',''); if #str~=6 and #str~=8 then return false end; if not str:match('^%x+$') then return false end
+   h,s,v=Color3.fromHex(str:sub(1,6)):ToHSV(); if #str==8 then a=tonumber(str:sub(7,8),16)/255 end; draw(true); return true
+  end
+  for i,b in ipairs(fields) do b.FocusLost:Connect(function() local n=tonumber(b.Text:match('%-?%d+%.?%d*')); if n then local values={color.R,color.G,color.B,a}; values[i]=math.clamp(n/255,0,1); h,s,v=Color3.new(values[1],values[2],values[3]):ToHSV(); a=values[4]; draw(true) else draw(false) end end) end
+  hex.FocusLost:Connect(function() if not applyHex(hex.Text) then draw(false) end end)
+  copy.Activated:Connect(function() if type(setclipboard)=='function' then pcall(setclipboard,'#'..color:ToHex()) else hex:CaptureFocus(); hex.SelectionStart=1; hex.CursorPosition=#hex.Text+1 end end)
+  paste.Activated:Connect(function() if type(getclipboard)=='function' then local ok,str=pcall(getclipboard); if ok and type(str)=='string' and applyHex(str) then return end end; hex:CaptureFocus(); hex.SelectionStart=1; hex.CursorPosition=#hex.Text+1 end)
+  local held,update
+  local function dragOn(f,fn)
+   f.InputBegan:Connect(function(i) if i.UserInputType==Enum.UserInputType.MouseButton1 or i.UserInputType==Enum.UserInputType.Touch then held=i; update=function(pos) local p=f.AbsolutePosition; local z=f.AbsoluteSize; fn(math.clamp((pos.X-p.X)/math.max(z.X,1),0,1),math.clamp((pos.Y-p.Y)/math.max(z.Y,1),0,1)); draw(true) end; update(i.Position) end end)
+  end
+  dragOn(sv,function(x,y) s=x; v=1-y end); dragOn(hue,function(_,y) h=y end); dragOn(alpha,function(x) a=x end)
+  bind(UIS.InputChanged,function(i) if popup.Visible and held and (i==held or (held.UserInputType==Enum.UserInputType.MouseButton1 and i.UserInputType==Enum.UserInputType.MouseMovement)) then update(i.Position) end end)
+  bind(UIS.InputEnded,function(i) if i==held then held=nil; update=nil end end)
+  bind(UIS.WindowFocusReleased,function() held=nil; update=nil end)
+  local function inside(f,p) local q,z=f.AbsolutePosition,f.AbsoluteSize; return p.X>=q.X and p.Y>=q.Y and p.X<=q.X+z.X and p.Y<=q.Y+z.Y end
+  bind(UIS.InputBegan,function(i) if popup.Visible and (i.KeyCode==Enum.KeyCode.Escape or ((i.UserInputType==Enum.UserInputType.MouseButton1 or i.UserInputType==Enum.UserInputType.Touch) and not inside(popup,i.Position) and not inside(swatch,i.Position))) then popup.Visible=false; held=nil end end)
+  swatch.Activated:Connect(function() popup.Visible=not popup.Visible; if popup.Visible then if openPicker and openPicker~=popup then openPicker.Visible=false end; openPicker=popup end end)
+  bind(RS.RenderStepped,function() if not popup.Visible then return end; if not window.Visible or not page.Visible or not inside(page,swatch.AbsolutePosition+swatch.AbsoluteSize/2) then popup.Visible=false; held=nil; return end; local cam=workspace.CurrentCamera; if not cam then return end; local z=cam.ViewportSize; local p=swatch.AbsolutePosition; local k=math.min(1,(z.X-8)/294,(z.Y-8)/294); popupScale.Scale=math.max(.1,k); local w,hh=294*popupScale.Scale,294*popupScale.Scale; popup.Position=UDim2.fromOffset(math.clamp(p.X+swatch.AbsoluteSize.X-w,0,math.max(0,z.X-w)),math.clamp(p.Y+swatch.AbsoluteSize.Y+5,0,math.max(0,z.Y-hh))) end)
+  draw(false)
+  local handle={}; function handle:Get() return color,a end; function handle:Set(col,opacity) h,s,v=col:ToHSV(); if opacity~=nil then a=math.clamp(opacity,0,1) end; draw(true) end; return handle
  end
  function t:Slider(o)
   local lo,hi=o.Min or 0,o.Max or 100
