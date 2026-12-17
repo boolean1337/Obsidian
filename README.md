@@ -1,119 +1,101 @@
 # Obsidian
 
-**Minimal UI framework for Roblox · Luau · v1.4**
+**Minimal Luau UI framework · 2.0 Alpha 3**
 
-Obsidian is a monochrome interface library with a simple API for building custom client-side tools and menus.
-
-## Features
-
-- Draggable window with smooth animations and tabs
-- Buttons, toggles, sliders, textboxes and dropdowns
-- Keybinds with Toggle, Hold and Always modes
-- ImGui-inspired HSV color picker with alpha and RGB/HEX input
-- Watermark, active feature list and notifications
+Monochrome Roblox client UI with independent windows, reusable controls and optional developer tools.
 
 ## Quick start
 
 ```lua
 local Library = loadstring(game:HttpGet("https://raw.githubusercontent.com/boolean1337/Obsidian/main/Obsidian.lua"))()
-local Window = Library:CreateWindow({Title = "Obsidian"})
-local Main = Window:CreateTab("MAIN", "General settings")
-
-Main:Button({Name = "Hello", Callback = function()
-    print("Hello from Obsidian")
-end})
+local Window = Library:CreateWindow({Title="Obsidian", Size=Vector2.new(600,400)})
+local Tab = Window:CreateTab("MAIN", "General")
+Tab:Button({Name="Hello", Callback=function() print("Hello") end})
 ```
 
-The remote loader requires a compatible Luau environment supporting `loadstring` and `game:HttpGet`. Review remote code before executing it.
+Requires a compatible client environment. Review remote code before executing it.
+
+## Showcase
+
+[Example.lua](Example.lua) demonstrates controls, colors, developer tools, windows and configuration.
 
 ## Components
 
-| Method | Purpose |
+| API | Description |
 | --- | --- |
-| `Tab:Button(options)` | Execute a callback |
-| `Tab:Toggle(options)` | Boolean switch |
-| `Tab:Slider(options)` | Numeric input |
-| `Tab:Textbox(options)` | Text input |
-| `Tab:Dropdown(options)` | Select an option |
-| `Tab:Keybind(options)` | Keyboard or mouse binding |
-| `Tab:ColorPicker(options)` | Color and opacity input |
-| `Tab:Section(options)` | Section heading |
-| `Tab:Label(options)` | Text label |
-
-### Toggle and keybind
-
-```lua
-local Toggle = Main:Toggle({Name = "Feature", Default = false, Callback = function(value)
-    print(value)
-end})
-Main:Keybind({Name = "Feature bind", Default = Enum.KeyCode.Q, Mode = "Toggle", Toggle = Toggle})
-```
-
-### Slider and dropdown
+| Button | Action callback |
+| Toggle | Boolean switch |
+| Checkbox | Square checkbox |
+| Slider | Numeric input |
+| Textbox / Searchbox | Text input |
+| Dropdown | Single selection |
+| MultiDropdown | Multiple selection using checkboxes |
+| Keybind | Toggle, Hold and Always modes |
+| ColorPicker | HSV, RGB, HEX and alpha |
+| Section / Label / Separator | Layout |
+| ProgressBar | Progress from 0 to 1 |
+| ListView | Scrollable selectable items |
+| CodeEditor | Multiline code input |
+| Image | Image display |
 
 ```lua
-Main:Slider({Name = "Intensity", Min = 0, Max = 100, Default = 50, Callback = print})
-Main:Dropdown({Name = "Mode", Values = {"Low", "High"}, Default = "Low", Callback = print})
+local toggle = Tab:Toggle({Name="Demo",Default=false,Callback=print})
+Tab:Keybind({Name="Bind",Default=Enum.KeyCode.Q,Mode="Toggle",Toggle=toggle})
+local picker = Tab:ColorPicker({Name="Color",Default=Color3.new(1,1,1),Alpha=1,Callback=print})
+picker:Set(Color3.fromRGB(0,255,0),0.5)
+local color, alpha = picker:Get()
 ```
 
-### Color picker
+## Window manager
+
+Create multiple independent windows with Title, Size, Position, Theme and Hotkey options. Position is an offset from screen center.
+
+Window methods: Show, Hide, Focus, Destroy, ResetPosition, SetPosition, SetSize, GetSize, OnDestroy, CreateTab, Notify, Watermark and ArrayList.
+
+Library methods: GetWindows and DestroyAll.
+
+Right Shift / Insert toggles windows with hotkeys enabled. The minimize and close buttons operate on individual windows.
+
+## Developer tools
 
 ```lua
-local Picker = Main:ColorPicker({
-    Name = "Accent color",
-    Default = Color3.fromRGB(255, 255, 255),
-    Alpha = 1,
-    Callback = function(color, alpha)
-        print(color, alpha)
-    end
-})
-Picker:Set(Color3.fromRGB(114, 137, 218), 0.8)
-local color, alpha = Picker:Get()
+local console = Library:CreateConsole({Capture=true})
+console:Info("Ready")
+Library:CreateExplorer()
+Library:CreateEditor({Default="return 2 + 2"})
+Library:CreatePerformance()
 ```
 
-Alpha ranges from 0 to 1. Clipboard integration depends on the execution environment.
+- Console: custom messages, optional LogService capture, filtering and clearing.
+- Explorer: client-visible hierarchy, search, selected instance details and attributes.
+- Source viewer: reads accessible source or uses an explicitly supplied SourceProvider. No built-in decompiler.
+- Editor: multiline input, clipboard controls and optional Run callback. No built-in execution backend.
+- Performance: FPS and Luau memory.
 
-## Window API
+## Config, themes and plugins
 
 ```lua
-local Watermark = Window:Watermark({Title = "Obsidian", Enabled = true})
-local ArrayList = Window:ArrayList({Enabled = true})
-Window:Notify({Text = "Loaded", Duration = 3})
+local config = Library:CreateConfig()
+config:Set("volume",50)
+print(config:Export())
+Library:SetTheme("Graphite")
+Library:RegisterPlugin("demo",function(lib)
+    return {Version=1}
+end)
 ```
 
-| Method | Purpose |
-| --- | --- |
-| `Window:Show()` | Show menu |
-| `Window:Hide()` | Hide menu |
-| `Window:ResetPosition()` | Reset window position |
-| `Window:Destroy()` | Remove interface |
-| `Watermark:SetVisible(value)` | Toggle watermark |
-| `ArrayList:SetVisible(value)` | Toggle feature list |
-| `ArrayList:Set(name, value)` | Update feature list manually |
-
-## Controls
-
-| Key | Action |
-| --- | --- |
-| Right Shift / Insert | Toggle menu visibility |
-| `_` | Minimize menu |
-| `X` | Close interface |
-
-## Files
-
-- [Obsidian.lua](Obsidian.lua) — core library
-- [Example.lua](Example.lua) — usage example
+Config methods: Set, Get, Export, Import, Save, Load. File storage requires readfile/writefile support. Themes (Dark, Graphite, Black) apply to newly created windows. Plugin methods: RegisterPlugin, GetPlugin, RemovePlugin.
 
 ## Changelog
 
-**1.4** — redesigned color picker with HSV, alpha, RGB/HEX input and programmatic Set/Get methods.
+- **2.0 Alpha 3:** checkbox, multiple selection, image, themes, plugin registry, file config methods, editor clipboard and window positioning.
+- **2.0 Alpha 2:** console log capture, explorer details/source provider, JSON configuration, performance monitor.
+- **2.0 Alpha 1:** multiple windows, developer tools, progress bar, list view and code editor.
+- **1.4:** HSV color picker and alpha.
+- **1.3:** keybinds, dropdowns, overlays and notifications.
 
-**1.3** — keybinds, dropdowns, watermark, array list and notifications.
+## Status
 
-## Feedback
-
-Report bugs and suggestions through [GitHub Issues](https://github.com/boolean1337/Obsidian/issues).
-
----
+Alpha software. Some APIs require executor-specific capabilities. Syntax highlighting, full tree explorer, mouse resizing and built-in decompilation are not implemented. Report problems through [Issues](https://github.com/boolean1337/Obsidian/issues).
 
 Developed by [boolean1337](https://github.com/boolean1337).
