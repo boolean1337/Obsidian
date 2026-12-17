@@ -1,6 +1,13 @@
--- Obsidian UI 2.0-alpha.2 | library
-local Library = {Version = "2.0-alpha.2"}
+-- Obsidian UI 2.0-alpha.3 | library
+local Library = {Version = "2.0-alpha.3"}
 local windows = {}
+local plugins = {}
+local themes = {Dark=0, Graphite=12, Black=-12}
+Library.Theme='Dark'
+function Library:SetTheme(name) assert(themes[name]~=nil,'Unknown theme'); self.Theme=name end
+function Library:RegisterPlugin(name,init) assert(type(init)=='function','Expected initializer'); assert(not plugins[name],'Plugin already registered'); local result=init(self); plugins[name]=result or true; return result end
+function Library:GetPlugin(name) return plugins[name] end
+function Library:RemovePlugin(name) local p=plugins[name]; if type(p)=='table' and type(p.Destroy)=='function' then p:Destroy() end; plugins[name]=nil end
 local serial, top = 0, 100
 function Library:CreateWindow(options)
 options = options or {}
@@ -15,7 +22,7 @@ serial+=1; top+=1
 local id=serial
 local dimensions=options.Size or Vector2.new(560,390)
 local ww,wh=math.max(420,dimensions.X),math.max(300,dimensions.Y)
-local function c(n) return Color3.fromRGB(n,n,n) end
+local function c(n) local v=math.clamp(n+(n<100 and (themes[options.Theme or Library.Theme] or 0) or 0),0,255); return Color3.fromRGB(v,v,v) end
 local function new(class,p,props)
  local o=Instance.new(class); for k,v in pairs(props or {}) do o[k]=v end; o.Parent=p; return o
 end
@@ -279,7 +286,26 @@ function api:CreateTab(name,description)
  end
  function t:Textbox(o) textbox(page,o.Name or 'Textbox',o.Placeholder or '',callback(o)) end
  function t:Checkbox(o)
-  return t:Toggle(o)
+  local r=row(page,36,true); text(r,o.Name or 'Checkbox',UDim2.new(1,-40,1,0),UDim2.new(),13,c(220))
+  local b=button(r,'',UDim2.fromOffset(22,22),UDim2.new(1,-24,.5,-11),c(45),c(230))
+  local value=o.Default==true; local handle={}
+  local function draw() b.Text=value and '✓' or '' end
+  function handle:Get() return value end
+  function handle:Set(v) v=v==true; if value~=v then value=v; draw(); callback(o)(v) end end
+  b.Activated:Connect(function() handle:Set(not value) end); draw(); return handle
+ end
+ function t:MultiDropdown(o)
+  local selected={}; local handles={}; local handle={}
+  for _,v in ipairs(o.Default or {}) do selected[v]=true end
+  function handle:Get() local result={}; for _,v in ipairs(o.Values or {}) do if selected[v] then table.insert(result,v) end end; return result end
+  t:Section(o.Name or 'Multi select')
+  for _,v in ipairs(o.Values or {}) do handles[v]=t:Checkbox({Name=tostring(v),Default=selected[v],Callback=function(on) selected[v]=on; callback(o)(handle:Get()) end}) end
+  function handle:Set(values) local wanted={}; for _,v in ipairs(values) do wanted[v]=true end; for v,h in pairs(handles) do h:Set(wanted[v]==true) end end
+  return handle
+ end
+ function t:Searchbox(o) return t:Textbox(o) end
+ function t:Image(o)
+  local r=row(page,o.Height or 120,false); local image=new('ImageLabel',r,{Size=UDim2.fromScale(1,1),BackgroundTransparency=1,Image=o.Image or '',ScaleType=Enum.ScaleType.Fit}); return image
  end
  function t:Separator() row(page,8,true) end
  function t:ProgressBar(o)
@@ -315,6 +341,8 @@ function api:Focus() top+=1; gui.DisplayOrder=top end
 function api:SetSize(size) ww=math.max(420,size.X); wh=math.max(300,size.Y); window.Size=UDim2.fromOffset(ww,wh) end
 function api:Hide() hide() end
 function api:Destroy() gui:Destroy() end
+function api:SetPosition(position) target=position end
+function api:GetSize() return Vector2.new(ww,wh) end
 function api:OnDestroy(fn) return gui.Destroying:Connect(fn) end
 function api:ResetPosition() target=Vector2.new(0,0) end
 return api
@@ -324,6 +352,8 @@ function Library:CreateConfig()
  function config:Set(key,value) values[key]=value end
  function config:Get(key,default) if values[key]==nil then return default end; return values[key] end
  function config:Export() return game:GetService('HttpService'):JSONEncode(values) end
+ function config:Save(path) assert(type(writefile)=='function','File API unavailable'); writefile(path,self:Export()) end
+ function config:Load(path) assert(type(readfile)=='function','File API unavailable'); self:Import(readfile(path)) end
  function config:Import(source) local decoded=game:GetService('HttpService'):JSONDecode(source); assert(type(decoded)=='table','Expected config table'); values=decoded end
  return config
 end
@@ -397,6 +427,8 @@ function Library:CreateEditor(options)
  local editor=t:CodeEditor({Default=options.Default or '',Height=190})
  t:Button({Name='Run',Callback=function() if type(options.Run)=='function' then options.Run(editor:Get()) else w:Notify({Text='No runner configured'}) end end})
  t:Button({Name='Clear',Callback=function() editor:Set('') end})
+ t:Button({Name='Copy',Callback=function() if type(setclipboard)=='function' then setclipboard(editor:Get()) end end})
+ t:Button({Name='Paste',Callback=function() if type(getclipboard)=='function' then editor:Set(getclipboard()) end end})
  return {Window=w,Editor=editor}
 end
 return Library
