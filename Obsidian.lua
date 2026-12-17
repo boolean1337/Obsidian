@@ -1,5 +1,5 @@
--- Obsidian UI 1.2 | library
-local Library = {}
+-- Obsidian UI 1.3 | library
+local Library = {Version = "1.3"}
 function Library:CreateWindow(options)
 options = options or {}
 local Players = game:GetService('Players')
@@ -76,7 +76,11 @@ local function toggle(p,name,value,callback)
  local b=button(r,'',UDim2.fromOffset(48,26),UDim2.new(1,-48,.5,-13),value and c(214) or c(55),c(20)); round(b,UDim.new(.5,0))
  local knob=frame(b,UDim2.fromOffset(18,18),UDim2.new(value and 1 or 0,value and -13 or 13,.5,0),value and c(36) or c(160)); knob.AnchorPoint=Vector2.new(.5,.5); round(knob,UDim.new(.5,0))
  local function draw() tween(b,.22,{BackgroundColor3=value and c(214) or c(55)}); tween(knob,.22,{Position=UDim2.new(value and 1 or 0,value and -13 or 13,.5,0),BackgroundColor3=value and c(36) or c(160)}) end
- b.Activated:Connect(function() value=not value; draw(); callback(value) end)
+ local handle={}
+ function handle:Set(v) v=v==true; if value==v then return end; value=v; draw(); callback(value) end
+ function handle:Get() return value end
+ b.Activated:Connect(function() handle:Set(not value) end)
+ return handle
 end
 local sliderInput,sliderUpdate
 local function slider(p,name,min,max,value,callback)
@@ -108,7 +112,7 @@ bind(UIS.InputChanged,function(i)
  if dragInput and (i==dragInput or (dragInput.UserInputType==Enum.UserInputType.MouseButton1 and i.UserInputType==Enum.UserInputType.MouseMovement)) then target=dragOrigin+Vector2.new(i.Position.X,i.Position.Y)-dragStart end
 end)
 bind(UIS.InputEnded,function(i) if i==dragInput then dragInput=nil end; if i==sliderInput then sliderInput=nil; sliderUpdate=nil end end)
-bind(UIS.InputBegan,function(i,processed) if not processed and not UIS:GetFocusedTextBox() and (i.KeyCode==Enum.KeyCode.RightShift or i.KeyCode==Enum.KeyCode.Insert) then gui.Enabled=not gui.Enabled; dragInput=nil; sliderInput=nil end end)
+bind(UIS.InputBegan,function(i,processed) if not processed and not UIS:GetFocusedTextBox() and (i.KeyCode==Enum.KeyCode.RightShift or i.KeyCode==Enum.KeyCode.Insert) then window.Visible=not window.Visible; dragInput=nil; sliderInput=nil end end)
 bind(RS.RenderStepped,function(dt)
  local cam=workspace.CurrentCamera; if not cam then return end; local v=cam.ViewportSize
  scale.Scale=math.min(1,math.max(.1,math.min((v.X-24)/560,(v.Y-24)/390)))
@@ -116,11 +120,51 @@ bind(RS.RenderStepped,function(dt)
  target=Vector2.new(math.clamp(target.X,-x,x),math.clamp(target.Y,-y,y)); current=current:Lerp(target,smooth and 1-math.exp(-24*dt) or 1); window.Position=UDim2.new(.5,current.X,.5,current.Y)
 end)
 local function hide()
- gui.Enabled=false; dragInput=nil; sliderInput=nil; sliderUpdate=nil
+ window.Visible=false; dragInput=nil; sliderInput=nil; sliderUpdate=nil
 end
 minimize.Activated:Connect(hide)
 gui.Destroying:Connect(function() for _,connection in ipairs(connections) do connection:Disconnect() end end)
 local api={}
+local activeItems={}
+local arrayEnabled=true
+local overlay=frame(gui,UDim2.fromOffset(240,400),UDim2.new(1,-12,0,12),c(20)); overlay.AnchorPoint=Vector2.new(1,0); overlay.BackgroundTransparency=1
+local layout=new('UIListLayout',overlay,{HorizontalAlignment=Enum.HorizontalAlignment.Right,Padding=UDim.new(0,4),SortOrder=Enum.SortOrder.LayoutOrder})
+local function refreshArray()
+ local names={}; for name,on in pairs(activeItems) do if on then table.insert(names,name) end end
+ local measure=game:GetService('TextService')
+ local function width(name) return measure:GetTextSize(name,13,Enum.Font.GothamMedium,Vector2.new(1000,30)).X end
+ table.sort(names,function(a,b) if width(a)==width(b) then return a<b end return width(a)>width(b) end)
+ for _,child in ipairs(overlay:GetChildren()) do if child:IsA('TextLabel') then child:Destroy() end end
+ for i,name in ipairs(names) do
+  local item=text(overlay,name,UDim2.fromOffset(width(name)+24,26),UDim2.new(),13,c(230),true); item.BackgroundColor3=c(20); item.BackgroundTransparency=0; item.TextXAlignment=Enum.TextXAlignment.Center; item.LayoutOrder=i; round(item,5)
+ end
+end
+function api:ArrayList(o) overlay.Visible=not o or o.Enabled~=false; return {SetVisible=function(_,v) overlay.Visible=v end,Set=function(_,name,v) activeItems[name]=v; refreshArray() end} end
+local watermark=text(gui,'',UDim2.fromOffset(260,30),UDim2.fromOffset(12,12),13,c(230),true); watermark.BackgroundColor3=c(20); watermark.BackgroundTransparency=0; watermark.TextXAlignment=Enum.TextXAlignment.Center; round(watermark,6); watermark.Visible=false
+local wmTitle='Obsidian'; local elapsed,frames=0,0
+bind(RS.RenderStepped,function(dt)
+ elapsed+=dt; frames+=1
+ if elapsed>=.5 then
+  local fps=math.round(frames/elapsed); elapsed=0; frames=0
+  local ok,ping=pcall(function() return Players.LocalPlayer:GetNetworkPing()*1000 end)
+  watermark.Text=wmTitle..'   '..fps..' FPS   '..(ok and math.round(ping)..' ms' or 'Ping unavailable')..'   1.3'
+ end
+end)
+function api:Watermark(o) o=o or {}; wmTitle=o.Title or 'Obsidian'; watermark.Visible=o.Enabled~=false; return {SetVisible=function(_,v) watermark.Visible=v end} end
+local capture
+local keys={}
+local function inputKey(i) if i.UserInputType==Enum.UserInputType.Keyboard then return i.KeyCode end; if i.UserInputType==Enum.UserInputType.MouseButton1 or i.UserInputType==Enum.UserInputType.MouseButton2 or i.UserInputType==Enum.UserInputType.MouseButton3 then return i.UserInputType end end
+bind(UIS.InputBegan,function(i,processed)
+ local key=inputKey(i); if not key then return end
+ if capture then if key==Enum.KeyCode.Escape then capture(nil) elseif key~=Enum.KeyCode.RightShift and key~=Enum.KeyCode.Insert then capture(key) end; return end
+ if processed or UIS:GetFocusedTextBox() then return end
+ for _,k in ipairs(keys) do if k.key==key and k.mode~='Always' then if k.mode=='Hold' then k.held=true; k.set(true) else k.set(not k.get()) end end end
+end)
+bind(UIS.InputEnded,function(i) local key=inputKey(i); for _,k in ipairs(keys) do if k.held and k.key==key then k.held=false; k.set(false) end end end)
+bind(UIS.WindowFocusReleased,function() for _,k in ipairs(keys) do if k.held then k.held=false; k.set(false) end end end)
+function api:Notify(o)
+ o=o or {}; local n=text(gui,tostring(o.Text or o.Title or 'Notification'),UDim2.fromOffset(280,40),UDim2.new(1,-12,1,-12),13,c(230),true); n.AnchorPoint=Vector2.new(1,1); n.BackgroundColor3=c(25); n.BackgroundTransparency=0; n.TextXAlignment=Enum.TextXAlignment.Center; round(n,8); task.delay(o.Duration or 3,function() if n.Parent then tween(n,.2,{TextTransparency=1,BackgroundTransparency=1}); task.wait(.2); n:Destroy() end end)
+end
 local function callback(o)
  return function(...)
   if type(o.Callback)=='function' then
@@ -133,7 +177,36 @@ function api:CreateTab(name,description)
  local page=tab(name,description or '')
  local t={}
  function t:Button(o) action(page,o.Name or 'Button',callback(o)) end
- function t:Toggle(o) toggle(page,o.Name or 'Toggle',o.Default==true,callback(o)) end
+ function t:Toggle(o)
+  local name=o.Name or 'Toggle'; local cb=callback(o)
+  local h=toggle(page,name,o.Default==true,function(v) if o.ArrayList~=false then activeItems[name]=v; refreshArray() end; cb(v) end)
+  if o.ArrayList~=false then activeItems[name]=h:Get(); refreshArray() end
+  return h
+ end
+ function t:Label(o) local r=row(page,30,false); return text(r,type(o)=='table' and (o.Text or '') or tostring(o),UDim2.fromScale(1,1),UDim2.new(),12,c(155)) end
+ function t:Section(o) local r=row(page,30,true); return text(r,type(o)=='table' and (o.Name or '') or tostring(o),UDim2.fromScale(1,1),UDim2.new(),13,c(235),true) end
+ function t:Keybind(o)
+  local r=row(page,44,true); text(r,o.Name or 'Keybind',UDim2.new(1,-155,1,0),UDim2.new(),13,c(222))
+  local k={key=o.Default or Enum.KeyCode.Q,mode=o.Mode or 'Toggle',state=false}; local cb=callback(o)
+  k.get=function() if o.Toggle then return o.Toggle:Get() end return k.state end
+  k.set=function(v) k.state=v; if o.Toggle then o.Toggle:Set(v) else cb(v) end end
+  local b=button(r,k.key.Name,UDim2.fromOffset(76,28),UDim2.new(1,-76,.5,-14),c(36),c(220))
+  local mode=button(r,k.mode,UDim2.fromOffset(72,28),UDim2.new(1,-154,.5,-14),c(36),c(180))
+  b.Activated:Connect(function() if capture then return end; b.Text='Press key'; capture=function(key) if key then k.key=key end; b.Text=k.key.Name; capture=nil end end)
+  mode.Activated:Connect(function() if k.held then k.held=false; k.set(false) end; k.mode=({Toggle='Hold',Hold='Always',Always='Toggle'})[k.mode] or 'Toggle'; mode.Text=k.mode; if k.mode=='Always' then k.set(true) else k.set(false) end end)
+  table.insert(keys,k); if k.mode=='Always' then k.set(true) end
+  return k
+ end
+ function t:Dropdown(o)
+  local values=o.Values or o.Options or {}; assert(#values>0,'Dropdown requires values'); local index=table.find(values,o.Default) or 1
+  local r=row(page,44,true); text(r,o.Name or 'Dropdown',UDim2.new(.5,0,1,0),UDim2.new(),13,c(222))
+  local b=button(r,tostring(values[index]),UDim2.new(.5,0,0,30),UDim2.new(.5,0,.5,-15),c(36),c(220)); local cb=callback(o)
+  b.Activated:Connect(function() index=index%#values+1; b.Text=tostring(values[index]); cb(values[index]) end)
+ end
+ function t:ColorPicker(o)
+  local color=o.Default or Color3.new(1,1,1); local cb=callback(o); local rgb={math.round(color.R*255),math.round(color.G*255),math.round(color.B*255)}
+  t:Section(o.Name or 'Color'); for i,name in ipairs({'Red','Green','Blue'}) do local channel=i; slider(page,name,0,255,rgb[i],function(v) rgb[channel]=v; cb(Color3.fromRGB(rgb[1],rgb[2],rgb[3])) end) end
+ end
  function t:Slider(o)
   local lo,hi=o.Min or 0,o.Max or 100
   assert(hi>lo,'Max must exceed Min')
@@ -142,7 +215,7 @@ function api:CreateTab(name,description)
  function t:Textbox(o) textbox(page,o.Name or 'Textbox',o.Placeholder or '',callback(o)) end
  return t
 end
-function api:Show() gui.Enabled=true end
+function api:Show() window.Visible=true end
 function api:Hide() hide() end
 function api:Destroy() gui:Destroy() end
 function api:ResetPosition() target=Vector2.new(0,0) end
