@@ -1,5 +1,5 @@
--- Obsidian UI 1.4 | library
-local Library = {Version = "1.4"}
+-- Obsidian UI 1.4.1 | library
+local Library = {Version = "1.4.1"}
 function Library:CreateWindow(options)
 options = options or {}
 local Players = game:GetService('Players')
@@ -216,9 +216,10 @@ function api:CreateTab(name,description)
    local f=frame(popup,UDim2.fromOffset(w,hh),UDim2.fromOffset(x,y),col); f.ZIndex=31; f.Active=true; return f
   end
   local sv=panel(12,12,228,164,Color3.fromHSV(h,1,1))
-  local saturation=frame(sv,UDim2.fromScale(1,1),UDim2.new(),Color3.new(1,1,1)); saturation.ZIndex=31; saturation.Active=false
+  sv.BackgroundTransparency=0
+  local saturation=frame(sv,UDim2.fromScale(1,1),UDim2.new(),Color3.new(1,1,1)); saturation.ZIndex=32; saturation.Active=false; saturation.BackgroundTransparency=0
   new('UIGradient',saturation,{Rotation=0,Transparency=NumberSequence.new(0,1)})
-  local shade=frame(sv,UDim2.fromScale(1,1),UDim2.new(),Color3.new()); shade.ZIndex=32; shade.Active=false
+  local shade=frame(sv,UDim2.fromScale(1,1),UDim2.new(),Color3.new()); shade.ZIndex=33; shade.Active=false; shade.BackgroundTransparency=0
   new('UIGradient',shade,{Rotation=90,Transparency=NumberSequence.new(1,0)})
   local cursor=frame(sv,UDim2.fromOffset(12,12),UDim2.new(),c(255)); cursor.AnchorPoint=Vector2.new(.5,.5); cursor.BackgroundTransparency=1; cursor.ZIndex=34; round(cursor,6); new('UIStroke',cursor,{Color=c(255),Thickness=2}); new('UIStroke',sv,{Color=c(65)})
   local hue=panel(252,12,18,164,c(255)); local stops={}; for i=0,6 do table.insert(stops,ColorSequenceKeypoint.new(i/6,Color3.fromHSV(i/6,1,1))) end
