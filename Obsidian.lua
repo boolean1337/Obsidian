@@ -1,5 +1,5 @@
--- Obsidian UI 2.0-alpha.1 | library
-local Library = {Version = "2.0-alpha.1"}
+-- Obsidian UI 2.0-alpha.2 | library
+local Library = {Version = "2.0-alpha.2"}
 local windows = {}
 local serial, top = 0, 100
 function Library:CreateWindow(options)
@@ -315,8 +315,23 @@ function api:Focus() top+=1; gui.DisplayOrder=top end
 function api:SetSize(size) ww=math.max(420,size.X); wh=math.max(300,size.Y); window.Size=UDim2.fromOffset(ww,wh) end
 function api:Hide() hide() end
 function api:Destroy() gui:Destroy() end
+function api:OnDestroy(fn) return gui.Destroying:Connect(fn) end
 function api:ResetPosition() target=Vector2.new(0,0) end
 return api
+end
+function Library:CreateConfig()
+ local values={}; local config={}
+ function config:Set(key,value) values[key]=value end
+ function config:Get(key,default) if values[key]==nil then return default end; return values[key] end
+ function config:Export() return game:GetService('HttpService'):JSONEncode(values) end
+ function config:Import(source) local decoded=game:GetService('HttpService'):JSONDecode(source); assert(type(decoded)=='table','Expected config table'); values=decoded end
+ return config
+end
+function Library:CreatePerformance()
+ local w=self:CreateWindow({Title='Performance',Hotkey=false}); local t=w:CreateTab('METRICS')
+ local label=t:Label('Measuring FPS...'); local elapsed,count=0,0
+ local conn=game:GetService('RunService').RenderStepped:Connect(function(dt) elapsed+=dt; count+=1; if elapsed>=1 then label.Text='FPS: '..math.round(count/elapsed)..' | Lua KB: '..math.round(gcinfo()); elapsed,count=0,0 end end)
+ w:OnDestroy(function() conn:Disconnect() end); return w
 end
 function Library:GetWindows()
  local result={}; for _,w in pairs(windows) do table.insert(result,w) end; return result
@@ -324,7 +339,8 @@ end
 function Library:DestroyAll()
  for _,w in ipairs(self:GetWindows()) do w:Destroy() end
 end
-function Library:CreateConsole()
+function Library:CreateConsole(options)
+ options=options or {}
  local w=self:CreateWindow({Title='Obsidian Console',Hotkey=false})
  local t=w:CreateTab('CONSOLE','Client logs')
  local entries={}; local filter=''; local list=t:ListView({Height=190})
@@ -339,22 +355,38 @@ function Library:CreateConsole()
  function console:Clear() table.clear(entries); refresh() end
  function console:Show() w:Show() end
  function console:Destroy() w:Destroy() end
+ if options.Capture then
+  local conn=game:GetService('LogService').MessageOut:Connect(function(message,kind) append(kind.Name,message) end)
+  w:OnDestroy(function() conn:Disconnect() end)
+ end
  return console
 end
-function Library:CreateExplorer()
+function Library:CreateExplorer(options)
+ options=options or {}
  local w=self:CreateWindow({Title='Obsidian Explorer',Hotkey=false})
  local t=w:CreateTab('EXPLORER','Client-visible instances')
- local current=game; local selected; local filter=''; local list
+ local root=options.Root or game; local current=root; local selected; local filter=''; local list
  local details=t:Label('Select an instance')
  local function refresh()
   local items={}
-  if current~=game then table.insert(items,{Text='..',Object=current.Parent or game,Up=true}) end
+  if current~=root then table.insert(items,{Text='..',Object=current.Parent or root,Up=true}) end
   for _,obj in ipairs(current:GetChildren()) do if filter=='' or string.find(string.lower(obj.Name),filter,1,true) then table.insert(items,{Text=obj.Name..' ['..obj.ClassName..']',Object=obj}) end end
   list:Set(items)
  end
  list=t:ListView({Height=160,Callback=function(item) selected=item.Object; if item.Up then current=selected; refresh() end; details.Text=selected:GetFullName() end})
  t:Textbox({Name='Search',Callback=function(v) filter=string.lower(v); refresh() end})
  t:Button({Name='Open selected',Callback=function() if selected then current=selected; refresh() end end})
+ t:Button({Name='Properties',Callback=function()
+  if not selected then return end
+  local p=self:CreateWindow({Title='Properties',Hotkey=false}); local tab=p:CreateTab('DETAILS'); local items={'Name: '..selected.Name,'Class: '..selected.ClassName,'Path: '..selected:GetFullName(),'Archivable: '..tostring(selected.Archivable)}
+  for k,v in pairs(selected:GetAttributes()) do table.insert(items,k..': '..tostring(v)) end
+  tab:ListView({Items=items,Height=220})
+ end})
+ t:Button({Name='View source',Callback=function()
+  if not selected or not selected:IsA('LuaSourceContainer') then return end
+  local ok,source=pcall(function() if options.SourceProvider then return options.SourceProvider(selected) end; return selected.Source end)
+  if ok and type(source)=='string' then self:CreateEditor({Default=source}) else w:Notify({Text='Source unavailable in this environment'}) end
+ end})
  t:Button({Name='Refresh',Callback=refresh})
  refresh(); return w
 end
