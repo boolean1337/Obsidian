@@ -215,7 +215,7 @@ function api:CreateTab(name,description)
   local function panel(x,y,w,hh,col)
    local f=frame(popup,UDim2.fromOffset(w,hh),UDim2.fromOffset(x,y),col); f.ZIndex=31; f.Active=true; return f
   end
-  local sv=panel(12,12,228,164,Color3.fromHSV(h,1,1))
+  local sv=panel(12,12,228,164,Color3.new(1,1,1))
   new('UIGradient',sv,{Color=ColorSequence.new(Color3.new(1,1,1),Color3.fromHSV(h,1,1))})
   local shade=frame(sv,UDim2.fromScale(1,1),UDim2.new(),Color3.new()); shade.ZIndex=32; shade.Active=false
   new('UIGradient',shade,{Rotation=90,Transparency=NumberSequence.new(1,0)})
