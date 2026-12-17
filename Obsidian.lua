@@ -215,8 +215,9 @@ function api:CreateTab(name,description)
   local function panel(x,y,w,hh,col)
    local f=frame(popup,UDim2.fromOffset(w,hh),UDim2.fromOffset(x,y),col); f.ZIndex=31; f.Active=true; return f
   end
-  local sv=panel(12,12,228,164,Color3.new(1,1,1))
-  new('UIGradient',sv,{Color=ColorSequence.new(Color3.new(1,1,1),Color3.fromHSV(h,1,1))})
+  local sv=panel(12,12,228,164,Color3.fromHSV(h,1,1))
+  local saturation=frame(sv,UDim2.fromScale(1,1),UDim2.new(),Color3.new(1,1,1)); saturation.ZIndex=31; saturation.Active=false
+  new('UIGradient',saturation,{Rotation=0,Transparency=NumberSequence.new(0,1)})
   local shade=frame(sv,UDim2.fromScale(1,1),UDim2.new(),Color3.new()); shade.ZIndex=32; shade.Active=false
   new('UIGradient',shade,{Rotation=90,Transparency=NumberSequence.new(1,0)})
   local cursor=frame(sv,UDim2.fromOffset(12,12),UDim2.new(),c(255)); cursor.AnchorPoint=Vector2.new(.5,.5); cursor.BackgroundTransparency=1; cursor.ZIndex=34; round(cursor,6); new('UIStroke',cursor,{Color=c(255),Thickness=2}); new('UIStroke',sv,{Color=c(65)})
@@ -234,7 +235,7 @@ function api:CreateTab(name,description)
   local copy=button(popup,'Copy',UDim2.fromOffset(52,28),UDim2.fromOffset(164,250),c(45),c(230)); copy.ZIndex=33
   local paste=button(popup,'Paste',UDim2.fromOffset(52,28),UDim2.fromOffset(220,250),c(45),c(230)); paste.ZIndex=33
   local function draw(notify)
-   color=Color3.fromHSV(h,s,v); swatch.BackgroundColor3=color; sv.UIGradient.Color=ColorSequence.new(c(255),Color3.fromHSV(h,1,1)); cursor.Position=UDim2.fromScale(s,1-v); hm.Position=UDim2.fromScale(.5,h); am.Position=UDim2.fromScale(a,.5); ag.Color=ColorSequence.new(c(35),color)
+   color=Color3.fromHSV(h,s,v); swatch.BackgroundColor3=color; sv.BackgroundColor3=Color3.fromHSV(h,1,1); cursor.Position=UDim2.fromScale(s,1-v); hm.Position=UDim2.fromScale(.5,h); am.Position=UDim2.fromScale(a,.5); ag.Color=ColorSequence.new(c(35),color)
    local values={color.R,color.G,color.B,a}; for i=1,4 do if not fields[i]:IsFocused() then fields[i].Text=({'R ','G ','B ','A '})[i]..math.round(values[i]*255) end end
    if not hex:IsFocused() then hex.Text='#'..color:ToHex() end
    if notify then cb(color,a) end
