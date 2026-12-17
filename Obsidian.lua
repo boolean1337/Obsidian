@@ -1,5 +1,7 @@
--- Obsidian UI 1.4.1 | library
-local Library = {Version = "1.4.1"}
+-- Obsidian UI 2.0-alpha.1 | library
+local Library = {Version = "2.0-alpha.1"}
+local windows = {}
+local serial, top = 0, 100
 function Library:CreateWindow(options)
 options = options or {}
 local Players = game:GetService('Players')
@@ -8,7 +10,11 @@ local TS = game:GetService('TweenService')
 local RS = game:GetService('RunService')
 local parent = Players.LocalPlayer:WaitForChild('PlayerGui')
 if type(gethui) == 'function' then local ok,p = pcall(gethui); if ok and p then parent=p end end
-local old=parent:FindFirstChild('ObsidianUI'); if old then old:Destroy() end
+if serial==0 then for _,child in ipairs(parent:GetChildren()) do if child:IsA('ScreenGui') and (child.Name=='ObsidianUI' or child.Name:match('^ObsidianUI_')) then child:Destroy() end end end
+serial+=1; top+=1
+local id=serial
+local dimensions=options.Size or Vector2.new(560,390)
+local ww,wh=math.max(420,dimensions.X),math.max(300,dimensions.Y)
 local function c(n) return Color3.fromRGB(n,n,n) end
 local function new(class,p,props)
  local o=Instance.new(class); for k,v in pairs(props or {}) do o[k]=v end; o.Parent=p; return o
@@ -25,9 +31,9 @@ end
 local function button(p,s,size,pos,bg,fg)
  local b=new('TextButton',p,{Size=size,Position=pos,BackgroundColor3=bg,BorderSizePixel=0,AutoButtonColor=false,Text=s,TextSize=13,Font=Enum.Font.GothamMedium,TextColor3=fg}); round(b,6); return b
 end
-local gui=new('ScreenGui',parent,{Name='ObsidianUI',ResetOnSpawn=false,IgnoreGuiInset=true,DisplayOrder=100,ZIndexBehavior=Enum.ZIndexBehavior.Global})
+local gui=new('ScreenGui',parent,{Name='ObsidianUI_'..id,ResetOnSpawn=false,IgnoreGuiInset=true,DisplayOrder=top,ZIndexBehavior=Enum.ZIndexBehavior.Global})
 local connections={}; local function bind(signal,fn) local x=signal:Connect(fn); table.insert(connections,x); return x end
-local window=frame(gui,UDim2.fromOffset(560,390),UDim2.fromScale(.5,.5),c(25)); window.AnchorPoint=Vector2.new(.5,.5); round(window,14); window.ClipsDescendants=true
+local window=frame(gui,UDim2.fromOffset(ww,wh),UDim2.fromScale(.5,.5),c(25)); window.AnchorPoint=Vector2.new(.5,.5); round(window,14); window.ClipsDescendants=true
 local scale=new('UIScale',window,{Scale=1})
 local header=frame(window,UDim2.new(1,0,0,48),UDim2.fromOffset(0,0),c(25))
 round(header,14)
@@ -103,20 +109,20 @@ local function action(p,name,callback)
  b.MouseEnter:Connect(function() tween(b,.15,{BackgroundColor3=c(240)}) end); b.MouseLeave:Connect(function() tween(b,.15,{BackgroundColor3=c(220)}) end)
  b.MouseButton1Down:Connect(function() tween(b,.08,{BackgroundColor3=c(175)}) end); b.MouseButton1Up:Connect(function() tween(b,.15,{BackgroundColor3=c(220)}) end); b.Activated:Connect(callback)
 end
-local target=Vector2.new(0,0); local current=target; local dragInput,dragStart,dragOrigin
+local target=options.Position or Vector2.new((id-1)*24,(id-1)*24); local current=target; local dragInput,dragStart,dragOrigin
 local smooth=true
 local drag=frame(header,UDim2.new(1,-90,1,0),UDim2.new(),c(25)); drag.BackgroundTransparency=1; drag.Active=true
- drag.InputBegan:Connect(function(i) if i.UserInputType==Enum.UserInputType.MouseButton1 or i.UserInputType==Enum.UserInputType.Touch then dragInput=i; dragStart=Vector2.new(i.Position.X,i.Position.Y); dragOrigin=target end end)
+ drag.InputBegan:Connect(function(i) if i.UserInputType==Enum.UserInputType.MouseButton1 or i.UserInputType==Enum.UserInputType.Touch then top+=1; gui.DisplayOrder=top; dragInput=i; dragStart=Vector2.new(i.Position.X,i.Position.Y); dragOrigin=target end end)
 bind(UIS.InputChanged,function(i)
  if sliderInput and (i==sliderInput or (sliderInput.UserInputType==Enum.UserInputType.MouseButton1 and i.UserInputType==Enum.UserInputType.MouseMovement)) then sliderUpdate(i.Position.X) end
  if dragInput and (i==dragInput or (dragInput.UserInputType==Enum.UserInputType.MouseButton1 and i.UserInputType==Enum.UserInputType.MouseMovement)) then target=dragOrigin+Vector2.new(i.Position.X,i.Position.Y)-dragStart end
 end)
 bind(UIS.InputEnded,function(i) if i==dragInput then dragInput=nil end; if i==sliderInput then sliderInput=nil; sliderUpdate=nil end end)
-bind(UIS.InputBegan,function(i,processed) if not processed and not UIS:GetFocusedTextBox() and (i.KeyCode==Enum.KeyCode.RightShift or i.KeyCode==Enum.KeyCode.Insert) then window.Visible=not window.Visible; dragInput=nil; sliderInput=nil end end)
+bind(UIS.InputBegan,function(i,processed) if options.Hotkey~=false and not processed and not UIS:GetFocusedTextBox() and (i.KeyCode==Enum.KeyCode.RightShift or i.KeyCode==Enum.KeyCode.Insert) then window.Visible=not window.Visible; dragInput=nil; sliderInput=nil end end)
 bind(RS.RenderStepped,function(dt)
  local cam=workspace.CurrentCamera; if not cam then return end; local v=cam.ViewportSize
- scale.Scale=math.min(1,math.max(.1,math.min((v.X-24)/560,(v.Y-24)/390)))
- local x=math.max(0,(v.X-560*scale.Scale)/2-8); local y=math.max(0,(v.Y-390*scale.Scale)/2-8)
+ scale.Scale=math.min(1,math.max(.1,math.min((v.X-24)/ww,(v.Y-24)/wh)))
+ local x=math.max(0,(v.X-ww*scale.Scale)/2-8); local y=math.max(0,(v.Y-wh*scale.Scale)/2-8)
  target=Vector2.new(math.clamp(target.X,-x,x),math.clamp(target.Y,-y,y)); current=current:Lerp(target,smooth and 1-math.exp(-24*dt) or 1); window.Position=UDim2.new(.5,current.X,.5,current.Y)
 end)
 local function hide()
@@ -125,6 +131,8 @@ end
 minimize.Activated:Connect(hide)
 gui.Destroying:Connect(function() for _,connection in ipairs(connections) do connection:Disconnect() end end)
 local api={}
+windows[id]=api
+ gui.Destroying:Connect(function() windows[id]=nil end)
 local activeItems={}
 local arrayEnabled=true
 local overlay=frame(gui,UDim2.fromOffset(240,400),UDim2.new(1,-12,0,12),c(20)); overlay.AnchorPoint=Vector2.new(1,0); overlay.BackgroundTransparency=1
@@ -270,12 +278,93 @@ function api:CreateTab(name,description)
   slider(page,o.Name or 'Slider',lo,hi,math.clamp(o.Default or lo,lo,hi),callback(o))
  end
  function t:Textbox(o) textbox(page,o.Name or 'Textbox',o.Placeholder or '',callback(o)) end
+ function t:Checkbox(o)
+  return t:Toggle(o)
+ end
+ function t:Separator() row(page,8,true) end
+ function t:ProgressBar(o)
+  local r=row(page,48,false)
+  local label=text(r,o.Name or 'Progress',UDim2.new(1,0,0,20),UDim2.new(),12,c(220))
+  local track=frame(r,UDim2.new(1,0,0,8),UDim2.fromOffset(0,27),c(45)); round(track,4)
+  local fill=frame(track,UDim2.fromScale(0,1),UDim2.new(),c(210)); round(fill,4)
+  local value=0; local handle={}
+  function handle:Set(v) value=math.clamp(v,0,1); fill.Size=UDim2.fromScale(value,1); label.Text=(o.Name or 'Progress')..'  '..math.round(value*100)..'%' end
+  function handle:Get() return value end
+  handle:Set(o.Default or 0); return handle
+ end
+ function t:CodeEditor(o)
+  local r=row(page,o.Height or 180,false)
+  local b=new('TextBox',r,{Size=UDim2.fromScale(1,1),BackgroundColor3=c(30),TextColor3=c(225),Font=Enum.Font.Code,TextSize=13,TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,MultiLine=true,ClearTextOnFocus=false,Text=o.Default or '',TextWrapped=false}); round(b,5)
+  local handle={}; function handle:Get() return b.Text end; function handle:Set(v) b.Text=tostring(v) end; return handle
+ end
+ function t:ListView(o)
+  local r=row(page,o.Height or 180,false)
+  local list=new('ScrollingFrame',r,{Size=UDim2.fromScale(1,1),BackgroundColor3=c(28),BorderSizePixel=0,ScrollBarThickness=4,CanvasSize=UDim2.new(),AutomaticCanvasSize=Enum.AutomaticSize.Y})
+  new('UIListLayout',list,{SortOrder=Enum.SortOrder.LayoutOrder})
+  local handle={}
+  function handle:Set(items)
+   for _,child in ipairs(list:GetChildren()) do if child:IsA('TextButton') then child:Destroy() end end
+   for index,item in ipairs(items) do local b=button(list,type(item)=='table' and tostring(item.Text) or tostring(item),UDim2.new(1,-5,0,24),UDim2.new(),c(34),c(220)); b.LayoutOrder=index; b.TextXAlignment=Enum.TextXAlignment.Left; b.Activated:Connect(function() callback(o)(item,index) end) end
+  end
+  handle:Set(o.Items or {}); return handle
+ end
  return t
 end
-function api:Show() window.Visible=true end
+function api:Show() window.Visible=true; top+=1; gui.DisplayOrder=top end
+function api:Focus() top+=1; gui.DisplayOrder=top end
+function api:SetSize(size) ww=math.max(420,size.X); wh=math.max(300,size.Y); window.Size=UDim2.fromOffset(ww,wh) end
 function api:Hide() hide() end
 function api:Destroy() gui:Destroy() end
 function api:ResetPosition() target=Vector2.new(0,0) end
 return api
+end
+function Library:GetWindows()
+ local result={}; for _,w in pairs(windows) do table.insert(result,w) end; return result
+end
+function Library:DestroyAll()
+ for _,w in ipairs(self:GetWindows()) do w:Destroy() end
+end
+function Library:CreateConsole()
+ local w=self:CreateWindow({Title='Obsidian Console',Hotkey=false})
+ local t=w:CreateTab('CONSOLE','Client logs')
+ local entries={}; local filter=''; local list=t:ListView({Height=190})
+ local function refresh() local shown={}; for _,line in ipairs(entries) do if filter=='' or string.find(string.lower(line),filter,1,true) then table.insert(shown,line) end end; list:Set(shown) end
+ local function append(level,message) table.insert(entries,os.date('%H:%M:%S')..' ['..level..'] '..tostring(message)); if #entries>150 then table.remove(entries,1) end; refresh() end
+ t:Textbox({Name='Filter',Callback=function(v) filter=string.lower(v); refresh() end})
+ t:Button({Name='Clear',Callback=function() table.clear(entries); refresh() end})
+ local console={Window=w}
+ function console:Info(v) append('INFO',v) end
+ function console:Warn(v) append('WARN',v) end
+ function console:Error(v) append('ERROR',v) end
+ function console:Clear() table.clear(entries); refresh() end
+ function console:Show() w:Show() end
+ function console:Destroy() w:Destroy() end
+ return console
+end
+function Library:CreateExplorer()
+ local w=self:CreateWindow({Title='Obsidian Explorer',Hotkey=false})
+ local t=w:CreateTab('EXPLORER','Client-visible instances')
+ local current=game; local selected; local filter=''; local list
+ local details=t:Label('Select an instance')
+ local function refresh()
+  local items={}
+  if current~=game then table.insert(items,{Text='..',Object=current.Parent or game,Up=true}) end
+  for _,obj in ipairs(current:GetChildren()) do if filter=='' or string.find(string.lower(obj.Name),filter,1,true) then table.insert(items,{Text=obj.Name..' ['..obj.ClassName..']',Object=obj}) end end
+  list:Set(items)
+ end
+ list=t:ListView({Height=160,Callback=function(item) selected=item.Object; if item.Up then current=selected; refresh() end; details.Text=selected:GetFullName() end})
+ t:Textbox({Name='Search',Callback=function(v) filter=string.lower(v); refresh() end})
+ t:Button({Name='Open selected',Callback=function() if selected then current=selected; refresh() end end})
+ t:Button({Name='Refresh',Callback=refresh})
+ refresh(); return w
+end
+function Library:CreateEditor(options)
+ options=options or {}
+ local w=self:CreateWindow({Title='Obsidian Editor',Hotkey=false})
+ local t=w:CreateTab('EDITOR','Luau source')
+ local editor=t:CodeEditor({Default=options.Default or '',Height=190})
+ t:Button({Name='Run',Callback=function() if type(options.Run)=='function' then options.Run(editor:Get()) else w:Notify({Text='No runner configured'}) end end})
+ t:Button({Name='Clear',Callback=function() editor:Set('') end})
+ return {Window=w,Editor=editor}
 end
 return Library
